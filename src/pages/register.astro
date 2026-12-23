@@ -1,0 +1,40 @@
+---
+import Layout from '../layouts/Layout.astro';
+import RegisterForm from '../components/RegisterForm';
+import { db } from '../db';
+import { appSettings } from '../db/schema';
+import { t } from '../i18n/translations';
+
+const lang = Astro.locals.lang;
+
+if (Astro.locals.user) {
+  return Astro.redirect('/');
+}
+
+const [settings] = await db.select().from(appSettings).limit(1);
+---
+
+<Layout title={t(lang, 'register.title')}>
+  <div class="canvas-dots fixed inset-0 -z-10"></div>
+  <div class="flex min-h-[calc(100vh-4rem)] items-center justify-center md:min-h-[calc(100vh-2rem)]">
+    <div class="w-full max-w-sm rounded-lg border border-border bg-card p-6">
+      <h1 class="text-[2rem] font-bold tracking-[-0.02em] text-card-foreground">{t(lang, 'register.title')}</h1>
+      {settings?.authDomainRestrictEnabled && settings.allowedDomains.length > 0 && (
+        <p class="label-mono mt-2">
+          {t(lang, 'register.domainNotice', { domains: settings.allowedDomains.join(', ') })}
+        </p>
+      )}
+      <div class="mt-6">
+        <RegisterForm
+          client:load
+          lang={lang}
+          passwordEnabled={settings?.authPasswordEnabled ?? true}
+          magicLinkEnabled={settings?.authMagicLinkEnabled ?? false}
+        />
+      </div>
+      <p class="mt-6 text-sm text-muted-foreground">
+        {t(lang, 'register.haveAccount')} <a class="text-primary hover:underline" href="/login">{t(lang, 'register.signInLink2')}</a>
+      </p>
+    </div>
+  </div>
+</Layout>

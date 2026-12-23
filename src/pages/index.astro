@@ -1,0 +1,168 @@
+---
+import { and, eq, sql } from 'drizzle-orm';
+import Layout from '../layouts/Layout.astro';
+import FeatureVotingBoard from '../components/FeatureVotingBoard';
+import { db } from '../db';
+import { tools, features, featureVotes, appSettings, user as userTable } from '../db/schema';
+import { t } from '../i18n/translations';
+
+const lang = Astro.locals.lang;
+const user = Astro.locals.user as { id: string; role: string } | null;
+const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+
+const existingTools = await db
+  .select({
+    id: tools.id,
+    name: tools.name,
+    description: tools.description,
+    featureCount: sql<number>`count(${features.id}) filter (where ${features.status} in ('open', 'in_development'))::int`,
+  })
+  .from(tools)
+  .leftJoin(features, eq(features.toolId, tools.id))
+  .where(eq(tools.status, 'existing'))
+  .groupBy(tools.id)
+  .orderBy(tools.name);
+
+const requestedId = Astro.url.searchParams.get('tool');
+const selectedTool =
+  existingTools.find((toolItem) => toolItem.id === requestedId) ?? existingTools[0] ?? null;
+
+let featureRows: {
+  id: string;
+  title: string;
+  description: string;
+  status: 'open' | 'in_development' | 'done' | 'archived';
+  votesCount: number;
+  userHasVoted: boolean;
+  creatorName: string | null;
+}[] = [];
+let budget = 10;
+let usedBudget = 0;
+let bypassEnabled = false;
+
+if (selectedTool) {
+  const [settings] = await db.select().from(appSettings).limit(1);
+  budget = settings?.featureVoteBudget ?? 10;
+  bypassEnabled = settings?.bypassAuthEnabled ?? false;
+
+  featureRows = await db
+    .select({
+      id: features.id,
+      title: features.title,
+      description: features.description,
+      status: features.status,
+      votesCount: sql<number>`count(distinct ${featureVotes.id})::int`,
+      userHasVoted: user
+        ? sql<boolean>`bool_or(${featureVotes.userId} = ${user.id})`
+        : sql<boolean>`false`,
+      creatorName: userTable.name,
+    })
+    .from(features)
+    .leftJoin(featureVotes, eq(featureVotes.featureId, features.id))
+    .leftJoin(userTable, eq(userTable.id, features.createdBy))
+    .where(eq(features.toolId, selectedTool.id))
+    .groupBy(features.id, userTable.name);
+
+  if (user) {
+    const [row] = await db
+      .select({ used: sql<number>`count(*)::int` })
+      .from(featureVotes)
+      .innerJoin(features, eq(featureVotes.featureId, features.id))
+      .where(and(eq(features.toolId, selectedTool.id), eq(featureVotes.userId, user.id)));
+    usedBudget = row?.used ?? 0;
+  }
+}
+---
+
+<Layout title={selectedTool ? selectedTool.name : t(lang, 'home.title')}>
+  {existingTools.length === 0 ? (
+    <div>
+      <p class="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+        {t(lang, 'home.empty')}
+      </p>
+      <a href="/suggestions" class="mt-4 block text-center text-sm font-medium text-primary hover:text-primary-hover">
+        {t(lang, 'home.emptyCta')}
+      </a>
+    </div>
+  ) : (
+    <div class="flex min-w-0 flex-col gap-4">
+      {selectedTool && (
+        <div>
+          <h1 class="text-[2rem] font-bold tracking-[-0.02em] text-card-foreground">{selectedTool.name}</h1>
+          <p class="mt-1 max-w-[70ch] text-muted-foreground">{selectedTool.description}</p>
+        </div>
+      )}
+
+      <div class="flex min-w-0 flex-col gap-4 sm:flex-row">
+        <!-- Selector de herramienta: desplegable en mobile, columna en desktop -->
+        <div class="rounded-xl border border-border bg-card p-3 sm:hidden">
+          <label for="tool-select-mobile" class="label-mono mb-1.5 block">{t(lang, 'home.pickTool')}</label>
+          <select id="tool-select-mobile" class="field">
+            {existingTools.map((toolItem) => (
+              <option value={toolItem.id} selected={toolItem.id === selectedTool?.id}>
+                {toolItem.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <aside class="hidden w-64 shrink-0 flex-col gap-1 self-start overflow-y-auto rounded-2xl border border-border bg-card p-3 shadow-lg shadow-black/30 sm:sticky sm:top-20 sm:flex sm:max-h-[calc(100vh-6rem)]">
+          <ul id="tool-list" class="flex flex-col gap-1.5">
+            {existingTools.map((toolItem) => (
+              <li data-name={toolItem.name.toLowerCase()}>
+                <a
+                  href={`/?tool=${toolItem.id}`}
+                  class:list={[
+                    'block rounded-md border px-3 py-2 transition',
+                    toolItem.id === selectedTool?.id
+                      ? 'border-primary bg-muted text-primary'
+                      : 'border-transparent text-muted-foreground hover:border-border hover:bg-muted/60 hover:text-foreground',
+                  ]}
+                >
+                  <p class="truncate text-sm font-medium">{toolItem.name}</p>
+                  <p class="label-mono mt-0.5">
+                    {toolItem.featureCount === 1
+                      ? t(lang, 'home.featureCountOne', { count: toolItem.featureCount })
+                      : t(lang, 'home.featureCountOther', { count: toolItem.featureCount })}
+                  </p>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </aside>
+
+        <div class="min-w-0 flex-1">
+          {selectedTool && (
+            <FeatureVotingBoard
+              client:load
+              lang={lang}
+              toolId={selectedTool.id}
+              budget={budget}
+              initialUsed={usedBudget}
+              initialFeatures={featureRows}
+              isLoggedIn={!!user}
+              bypassEnabled={bypassEnabled}
+              currentUserId={user?.id}
+              isAdmin={isAdmin}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  )}
+
+  <script>
+    const mobileSelect = document.getElementById('tool-select-mobile') as HTMLSelectElement | null;
+    mobileSelect?.addEventListener('change', () => {
+      window.location.href = `/?tool=${mobileSelect.value}`;
+    });
+
+    const toolList = document.getElementById('tool-list');
+    document.addEventListener('v4f:search', ((e: CustomEvent<string>) => {
+      const q = e.detail;
+      toolList?.querySelectorAll<HTMLLIElement>('li[data-name]').forEach((li) => {
+        li.style.display = li.dataset.name?.includes(q) ? '' : 'none';
+      });
+    }) as EventListener);
+  </script>
+</Layout>

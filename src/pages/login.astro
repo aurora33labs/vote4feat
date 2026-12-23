@@ -1,0 +1,45 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LoginForm from '../components/LoginForm';
+import { db } from '../db';
+import { appSettings } from '../db/schema';
+import { t } from '../i18n/translations';
+import { safeRedirectPath } from '../lib/safe-redirect';
+
+const lang = Astro.locals.lang;
+
+if (Astro.locals.user) {
+  return Astro.redirect('/');
+}
+
+const [settings] = await db.select().from(appSettings).limit(1);
+const next = safeRedirectPath(Astro.url.searchParams.get('next'));
+---
+
+<Layout title={t(lang, 'login.title')}>
+  <div class="canvas-dots fixed inset-0 -z-10"></div>
+  <div class="flex min-h-[calc(100vh-4rem)] items-center justify-center md:min-h-[calc(100vh-2rem)]">
+    <div class="w-full max-w-sm rounded-lg border border-border bg-card p-6">
+      <h1 class="text-[2rem] font-bold tracking-[-0.02em] text-card-foreground">{t(lang, 'login.title')}</h1>
+      {settings?.authDomainRestrictEnabled && settings.allowedDomains.length > 0 && (
+        <p class="label-mono mt-2">
+          {t(lang, 'login.domainNotice', { domains: settings.allowedDomains.join(', ') })}
+        </p>
+      )}
+      <div class="mt-6">
+        <LoginForm
+          client:load
+          lang={lang}
+          passwordEnabled={settings?.authPasswordEnabled ?? true}
+          magicLinkEnabled={settings?.authMagicLinkEnabled ?? false}
+          next={next}
+        />
+      </div>
+      {(settings?.authPasswordEnabled ?? true) && (
+        <p class="mt-6 text-sm text-muted-foreground">
+          {t(lang, 'login.noAccount')} <a class="text-primary hover:underline" href="/register">{t(lang, 'login.register')}</a>
+        </p>
+      )}
+    </div>
+  </div>
+</Layout>

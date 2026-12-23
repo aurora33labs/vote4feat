@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- Source of the README images. Render every scene with ./render.sh; preview one with images.html?scene=cover&lang=es -->
+<html lang="en"><head><meta charset="utf-8"><title>README images</title>
+<style>
+
+@font-face{font-family:"Sora";src:url("fonts/sora-latin-400-normal.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"Sora";src:url("fonts/sora-latin-600-normal.woff2") format("woff2");font-weight:600}
+@font-face{font-family:"Sora";src:url("fonts/sora-latin-700-normal.woff2") format("woff2");font-weight:700}
+@font-face{font-family:"JetBrains Mono";src:url("fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");font-weight:400}
+
+:root{--bg:#111014;--fg:#f8f7fb;--dim:#a4a1af;--acc:#b198fb;--on:#111014;--card:#18171d;--line:#2f2c39;--soft:#251f3a;--glow:#b198fb22;--sans:"Sora",sans-serif;--head:"Sora",sans-serif;--mono:"JetBrains Mono",monospace;--h1:74px}
+*{box-sizing:border-box;margin:0}
+body{width:1600px;height:100vh;background:var(--bg);color:var(--fg);font-family:var(--sans);position:relative;overflow:hidden;font-size:22px;line-height:1.4}
+body::before{content:"";position:absolute;inset:0;background:radial-gradient(900px 420px at 78% -8%,var(--glow),transparent 70%),radial-gradient(700px 360px at 0% 110%,var(--glow),transparent 70%)}
+main{position:absolute;inset:0;padding:56px 88px;display:flex}
+.mono{font-family:var(--mono)}.dim{color:var(--dim)}.acc{color:var(--acc)}
+.k{font:20px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}.k b{color:var(--acc);font-weight:400}
+.cover{align-items:center;gap:72px;width:100%}.cover>div:first-child{flex:1}
+.brand{display:flex;align-items:center;gap:30px;margin:30px 0 26px}.brand svg,.brand img{width:104px;height:104px;flex:none}
+h1{font:700 var(--h1,104px)/1 var(--head);letter-spacing:-.035em;white-space:nowrap}
+.tag{font:600 40px/1.25 var(--head);letter-spacing:-.01em}.tag span{display:block;color:var(--acc);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}.chip{font:18px var(--mono);border:1px solid var(--line);border-radius:99px;padding:8px 18px;color:var(--dim)}
+.panel,.card{background:var(--card);border:1px solid var(--line);border-radius:18px}
+.panel{width:640px;padding:28px;box-shadow:0 30px 80px #0007}
+.bar{display:flex;justify-content:space-between;align-items:center;font:18px var(--mono);color:var(--dim);padding-bottom:18px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.row{display:flex;align-items:center;gap:18px;padding:14px 16px;border-radius:12px}.row.on{background:var(--soft)}
+.row .v{font:20px var(--mono);color:var(--acc);width:74px;flex:none}.row small{display:block;font-size:18px;color:var(--dim)}
+.pill{margin-left:auto;font:17px var(--mono);padding:5px 14px;border-radius:99px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}.pill.on{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.stage{flex-direction:column;width:100%;display:flex}
+h2{font:700 46px/1.15 var(--head);letter-spacing:-.02em;margin-bottom:36px}
+.flow{display:flex;align-items:stretch;flex:1}.col{flex:1;display:flex;flex-direction:column}.col .k{margin-bottom:16px;font-size:18px}
+.card{padding:26px;flex:1}.card.hot{border-color:var(--acc);background:var(--soft)}
+.card h3{font:600 29px/1.2 var(--head);margin-bottom:12px}.card p{color:var(--dim);font-size:21px}
+.card li{list-style:none;padding:9px 0;border-top:1px solid var(--line);font-size:21px}.card ul{padding:0;margin-top:14px}
+.arr{width:84px;flex:none;display:grid;place-items:center;padding-top:40px}.arr svg{width:46px}
+.foot{margin-top:28px;font-size:22px;color:var(--dim);display:flex;gap:14px;align-items:center}.foot::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--acc);flex:none}
+.grid{display:grid;gap:20px;flex:1}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.big{font:600 40px var(--mono);color:var(--acc);margin-bottom:14px}
+.stack{display:flex;flex-direction:column;gap:18px;flex:1}.stack .card{display:flex;flex-direction:column;justify-content:center}
+.msg{padding:16px 20px;border-radius:16px;margin-top:14px}.me{background:var(--acc);color:var(--on);margin-left:90px;border-bottom-right-radius:4px}.ai{border:1px solid var(--line);margin-right:30px;border-bottom-left-radius:4px}
+.line{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:9px 0;font-size:20px}
+.meter{height:12px;border-radius:9px;background:var(--line);width:220px;margin-left:auto}.meter i{display:block;height:100%;border-radius:9px;background:var(--acc)}
+</style></head><body><main id="m"></main><script>
+const q=new URLSearchParams(location.search),es=q.get("lang")==="es",L=(en,s)=>es?s:en;
+const arr='<div class="arr"><svg viewBox="0 0 46 24" fill="none" stroke="var(--acc)" stroke-width="3"><path d="M0 12h42M32 2l11 10-11 10"/></svg></div>';
+const chips=a=>'<div class="chips">'+a.map(c=>`<span class="chip">${c}</span>`).join("")+'</div>';
+const cover=(o)=>`<div class="cover" style="display:flex"><div><div class="k">${o.kicker}</div><div class="brand">${o.logo}<h1>${o.name}</h1></div><div class="tag">${o.tag}<span>${o.tag2}</span></div>${chips(o.chips)}</div><div class="panel">${o.panel}</div></div>`;
+const card=(h,p,li,hot)=>`<div class="card${hot?" hot":""}"><h3>${h}</h3>${p?`<p>${p}</p>`:""}${li?`<ul>${li.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}</div>`;
+const col=(k,...c)=>`<div class="col"><div class="k">${k}</div>${c.length>1?`<div class="stack">${c.join("")}</div>`:c[0]}</div>`;
+const flow=(t,cols,foot)=>`<div class="stage"><h2>${t}</h2><div class="flow">${cols.join(arr)}</div><div class="foot">${foot}</div></div>`;
+const grid=(t,n,cards,foot)=>`<div class="stage"><h2>${t}</h2><div class="grid g${n}">${cards.join("")}</div>${foot?`<div class="foot">${foot}</div>`:""}</div>`;
+const scenes={
+cover:()=>cover({kicker:L("<b>Self-hosted</b> · for teams · by Aurora33","<b>En tu servidor</b> · para equipos · de Aurora33"),logo:"",name:'VOTE4<span class="acc">FEATURES</span>',
+ tag:L("Your team picks what’s next.","Tu equipo decide qué sigue."),tag2:L("With a limited vote budget.","Cada quien tiene votos limitados."),
+ chips:[L("English · Spanish","Español · inglés"),"Astro · PostgreSQL","Railway"],
+ panel:`<div class="bar"><span>${L("Your vote budget","Tu presupuesto de votos")}</span><span class="acc">7 / 10</span></div>`+[[12,L("Export reports to CSV","Exportar reportes a CSV"),L("Open","Abierta"),1],[9,L("Dark mode","Modo oscuro"),L("In development","En desarrollo"),0],[6,L("Slack alerts","Avisos en Slack"),L("Open","Abierta"),0]].map(r=>`<div class="row${r[3]?" on":""}"><span class="v">▲ ${r[0]}</span><span>${r[1]}</span><span class="pill${r[3]?" on":""}">${r[3]?L("Voted ✓","Votado ✓"):r[2]}</span></div>`).join("")}),
+"how-it-works":()=>flow(L("From an idea to the roadmap","De una idea al roadmap"),[
+ col(L("1 · Propose","1 · Propón"),card(L("A feature","Una función"),L("For a tool your team already uses.","Para una herramienta que tu equipo ya usa.")),card(L("A new tool","Una herramienta nueva"),L("One your team should adopt.","Una que tu equipo debería adoptar."))),
+ col(L("2 · Vote","2 · Vota"),card(L("A limited budget","Un presupuesto limitado"),L("You can’t vote for everything, so you choose what matters.","No puedes votar por todo, así que eliges lo importante."),[L("10 votes per tool","10 votos por herramienta"),L("5 votes for new tools","5 votos para herramientas nuevas"),L("Take votes back anytime","Retira tus votos cuando quieras")],1)),
+ col(L("3 · Follow","3 · Da seguimiento"),card("Roadmap",L("Up next, in development and recently shipped.","Lo que sigue, en desarrollo y recién lanzado.")),card(L("Notifications","Notificaciones"),L("Know when an idea you proposed moves forward.","Entérate cuando avanza una idea que propusiste.")))],
+ L("Admins can change both vote budgets.","Los administradores pueden cambiar ambos presupuestos.")),
+features:()=>grid(L("What it includes","Lo que incluye"),3,[
+ card(L("Vote budgets","Presupuesto de votos"),L("Limited votes show real priorities.","Los votos limitados muestran prioridades reales."),null,1),
+ card(L("Public roadmap","Roadmap público"),L("What is next, in progress and done.","Lo que sigue, lo que avanza y lo terminado.")),
+ card(L("Comments","Comentarios"),L("Discuss each idea where it lives.","Conversa sobre cada idea en su lugar.")),
+ card(L("Similar ideas","Ideas parecidas"),L("Warns you before you propose a duplicate.","Te avisa antes de proponer algo repetido.")),
+ card(L("Your access rules","Tus reglas de acceso"),L("Password, email link, allowed domains or guests.","Contraseña, enlace por correo, dominios permitidos o invitados.")),
+ card(L("Admin panel","Panel de administración"),L("Statuses, difficulty, users and vote budgets.","Estados, dificultad, usuarios y presupuestos."))])
+};
+document.documentElement.lang=es?"es":"en";
+const pick=Object.entries(scenes).find(([name])=>name===q.get("scene"))||Object.entries(scenes)[0];
+m.innerHTML=pick[1]();
+</script></body></html>

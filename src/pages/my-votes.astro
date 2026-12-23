@@ -1,0 +1,46 @@
+---
+import { eq, sql } from 'drizzle-orm';
+import Layout from '../layouts/Layout.astro';
+import MyVotesList from '../components/MyVotesList';
+import { db } from '../db';
+import { features, featureVotes, tools, toolVotes } from '../db/schema';
+import { t } from '../i18n/translations';
+
+const lang = Astro.locals.lang;
+const user = Astro.locals.user as { id: string } | null;
+
+if (!user) {
+  return Astro.redirect(`/login?next=${encodeURIComponent(Astro.url.pathname)}`);
+}
+
+const myFeatureVotes = await db
+  .select({
+    id: features.id,
+    title: features.title,
+    status: features.status,
+    toolName: tools.name,
+    votesCount: sql<number>`(select count(*)::int from ${featureVotes} fv2 where fv2.feature_id = ${features.id})`,
+  })
+  .from(featureVotes)
+  .innerJoin(features, eq(featureVotes.featureId, features.id))
+  .innerJoin(tools, eq(features.toolId, tools.id))
+  .where(eq(featureVotes.userId, user.id));
+
+const myToolVotes = await db
+  .select({
+    id: tools.id,
+    title: tools.name,
+    status: tools.status,
+    votesCount: sql<number>`(select count(*)::int from ${toolVotes} tv2 where tv2.tool_id = ${tools.id})`,
+  })
+  .from(toolVotes)
+  .innerJoin(tools, eq(toolVotes.toolId, tools.id))
+  .where(eq(toolVotes.userId, user.id));
+---
+
+<Layout title={t(lang, 'myVotes.title')}>
+  <h1 class="text-[2rem] font-bold tracking-[-0.02em] text-card-foreground">{t(lang, 'myVotes.title')}</h1>
+  <div class="mt-6">
+    <MyVotesList client:load lang={lang} initialFeatures={myFeatureVotes} initialTools={myToolVotes} />
+  </div>
+</Layout>

@@ -1,0 +1,226 @@
+@import "tailwindcss";
+
+@import "@fontsource/sora/400.css";
+@import "@fontsource/sora/500.css";
+@import "@fontsource/sora/600.css";
+@import "@fontsource/sora/700.css";
+@import "@fontsource/jetbrains-mono/500.css";
+
+/* ============================================================
+   El Tablero del Regente — tokens de diseño
+   Cámara nocturna táctica. Un solo hue (violeta) + 1 voz + peligro.
+   ============================================================ */
+@theme {
+  --color-background: #111014; /* Chamber — fondo base app */
+  --color-card: #18171d; /* Card — superficies elevadas */
+  --color-muted: #0a090d; /* Well — superficies hundidas: sidebar, inputs */
+  --color-border: #2a2832; /* Line — bordes/divisores, siempre 1px */
+  --color-input: #3b3845; /* Field — borde de botón ghost / inputs alternos */
+  --color-texture: #23212b; /* Texture — SOLO puntos/tramas de lienzo */
+  --color-canvas: #0c0b0f; /* Canvas — paneles HUD */
+
+  --color-foreground: #ededf1; /* Ink — texto principal */
+  --color-card-foreground: #f8f7fb; /* Ink Card — texto sobre card */
+  --color-muted-foreground: #a4a1af; /* Ink Muted — metadatos de una línea */
+
+  --color-primary: #b198fb; /* Voz */
+  --color-primary-hover: #c3b0fc;
+  --color-primary-foreground: #111014;
+
+  --color-destructive: #ff4d5e;
+  --color-destructive-foreground: #111014;
+
+  --color-ring: #b198fb;
+
+  --font-sans: "Sora", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}
+
+/* Dark-only a propósito, no un hueco: sistema mono-acento (un solo hue violeta),
+   no hay tokens de modo claro en @theme. Si algún día se agrega modo claro,
+   requiere pasar cada token de color de este archivo por su contraparte clara. */
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+
+/* Foco: anillo 2px color de voz, offset 2px, solo :focus-visible */
+:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================
+   Componentes — capa "components": las utilidades de Tailwind
+   (incluidas las responsive como md:hidden) deben poder pisar
+   estas reglas. Sin @layer, CSS sin capa le gana a CUALQUIER
+   utilidad de Tailwind sin importar breakpoint/especificidad.
+   ============================================================ */
+@layer components {
+  /* Texturas — reservadas a lienzos grandes (login/register/404/HUD) */
+  .canvas-dots {
+    background-color: var(--color-canvas);
+    background-image: radial-gradient(circle, var(--color-texture) 1.2px, transparent 1.2px);
+    background-size: 24px 24px;
+  }
+
+  .hatch {
+    background-image: repeating-linear-gradient(
+      45deg,
+      transparent 0 5px,
+      var(--color-texture) 5px 6px
+    );
+  }
+
+  .surface-flash {
+    animation: surface-flash 400ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  /* Highlight de card con error de voto — llama la atención sobre CUÁL falló */
+  .vote-error-shake {
+    animation: vote-error-shake 400ms cubic-bezier(0.25, 1, 0.5, 1);
+    border-color: var(--color-destructive) !important;
+  }
+
+  /* Rail nav — indicador de ítem activo (2px, voz) */
+  .rail-item {
+    position: relative;
+    transition: background-color 200ms cubic-bezier(0.25, 1, 0.5, 1), color 200ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .rail-item--active {
+    color: var(--color-card-foreground);
+  }
+  .rail-item--active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 2px;
+    height: 1.25rem;
+    transform: translateY(-50%);
+    border-radius: 9999px;
+    background: var(--color-primary);
+  }
+
+  /* Botones / inputs — 5 estados: default, hover, focus-visible, active, disabled */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    padding: 0.7rem 1.4rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+    transition: background-color 200ms cubic-bezier(0.25, 1, 0.5, 1), transform 100ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    padding: 0.7rem 1.4rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    background: transparent;
+    color: var(--color-foreground);
+    border: 1px solid var(--color-input);
+    transition: background-color 200ms cubic-bezier(0.25, 1, 0.5, 1), border-color 200ms cubic-bezier(0.25, 1, 0.5, 1), transform 100ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--color-card);
+    border-color: var(--color-muted-foreground);
+  }
+  .btn-ghost:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn-ghost:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .field {
+    width: 100%;
+    border-radius: var(--radius-md);
+    background: var(--color-muted);
+    border: 1px solid var(--color-border);
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    color: var(--color-foreground);
+    transition: border-color 200ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .field::placeholder {
+    color: var(--color-muted-foreground);
+  }
+  .field:focus-visible {
+    border-color: var(--color-primary);
+    outline: none;
+  }
+  .field:disabled {
+    opacity: 0.5;
+  }
+
+  .label-mono {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-muted-foreground);
+  }
+}
+
+@keyframes surface-flash {
+  from {
+    background-color: color-mix(in srgb, var(--color-foreground) 10%, var(--color-card));
+  }
+  to {
+    background-color: var(--color-card);
+  }
+}
+
+@keyframes vote-error-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+input[type="checkbox"] {
+  accent-color: var(--color-primary);
+}

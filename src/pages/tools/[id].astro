@@ -1,0 +1,6 @@
+---
+// La vista de detalle se fusionó con la home (columna de herramientas + board).
+// Esta ruta se conserva para no romper links existentes.
+const { id } = Astro.params;
+return Astro.redirect(`/?tool=${id}`);
+---

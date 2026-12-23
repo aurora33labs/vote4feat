@@ -1,0 +1,176 @@
+---
+import { desc, eq, sql } from 'drizzle-orm';
+import Layout from '../layouts/Layout.astro';
+import { db } from '../db';
+import { tools, features, featureVotes, toolVotes } from '../db/schema';
+import { t } from '../i18n/translations';
+
+const lang = Astro.locals.lang;
+
+const nextFeaturesRows = await db
+  .select({
+    id: features.id,
+    title: features.title,
+    toolName: tools.name,
+    votesCount: sql<number>`count(distinct ${featureVotes.id})::int`,
+  })
+  .from(features)
+  .innerJoin(tools, eq(features.toolId, tools.id))
+  .leftJoin(featureVotes, eq(featureVotes.featureId, features.id))
+  .where(eq(features.status, 'open'))
+  .groupBy(features.id, tools.name);
+
+const nextToolsRows = await db
+  .select({
+    id: tools.id,
+    title: tools.name,
+    votesCount: sql<number>`count(distinct ${toolVotes.id})::int`,
+  })
+  .from(tools)
+  .leftJoin(toolVotes, eq(toolVotes.toolId, tools.id))
+  .where(eq(tools.status, 'suggested'))
+  .groupBy(tools.id);
+
+const next = [
+  ...nextFeaturesRows.map((f) => ({ id: f.id, kind: 'feature' as const, title: f.title, toolName: f.toolName, votesCount: f.votesCount })),
+  ...nextToolsRows.map((t2) => ({ id: t2.id, kind: 'tool' as const, title: t2.title, toolName: null as string | null, votesCount: t2.votesCount })),
+]
+  .sort((a, b) => b.votesCount - a.votesCount)
+  .slice(0, 10);
+
+const devFeaturesRows = await db
+  .select({
+    id: features.id,
+    title: features.title,
+    toolName: tools.name,
+    updatedAt: features.updatedAt,
+    progressNote: features.progressNote,
+  })
+  .from(features)
+  .innerJoin(tools, eq(features.toolId, tools.id))
+  .where(eq(features.status, 'in_development'));
+
+const devToolsRows = await db
+  .select({ id: tools.id, title: tools.name, updatedAt: tools.updatedAt, progressNote: tools.progressNote })
+  .from(tools)
+  .where(eq(tools.status, 'in_development'));
+
+const inDevelopment = [
+  ...devFeaturesRows.map((f) => ({
+    id: f.id,
+    kind: 'feature' as const,
+    title: f.title,
+    toolName: f.toolName as string | null,
+    updatedAt: f.updatedAt,
+    progressNote: f.progressNote,
+  })),
+  ...devToolsRows.map((t2) => ({
+    id: t2.id,
+    kind: 'tool' as const,
+    title: t2.title,
+    toolName: null as string | null,
+    updatedAt: t2.updatedAt,
+    progressNote: t2.progressNote,
+  })),
+].sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
+
+const recentFeaturesRows = await db
+  .select({ id: features.id, title: features.title, toolName: tools.name, updatedAt: features.updatedAt })
+  .from(features)
+  .innerJoin(tools, eq(features.toolId, tools.id))
+  .where(eq(features.status, 'done'))
+  .orderBy(desc(features.updatedAt))
+  .limit(8);
+
+const recentToolsRows = await db
+  .select({ id: tools.id, title: tools.name, updatedAt: tools.updatedAt })
+  .from(tools)
+  .where(eq(tools.status, 'existing'))
+  .orderBy(desc(tools.updatedAt))
+  .limit(8);
+
+const recent = [
+  ...recentFeaturesRows.map((f) => ({ id: f.id, kind: 'feature' as const, title: f.title, toolName: f.toolName as string | null, updatedAt: f.updatedAt })),
+  ...recentToolsRows.map((t2) => ({ id: t2.id, kind: 'tool' as const, title: t2.title, toolName: null as string | null, updatedAt: t2.updatedAt })),
+]
+  .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+  .slice(0, 8);
+
+function daysAgo(date: Date): number {
+  return Math.max(0, Math.floor((Date.now() - date.getTime()) / 86_400_000));
+}
+
+const BCP47_LOCALE: Record<string, string> = { en: 'en-US', es: 'es-ES' };
+
+function dateLabel(date: Date, locale: string): string {
+  return date.toLocaleDateString(BCP47_LOCALE[locale] ?? 'en-US', { day: 'numeric', month: 'short' });
+}
+---
+
+<Layout title={t(lang, 'roadmap.title')}>
+  <h1 class="text-[2rem] font-bold tracking-[-0.02em] text-card-foreground">{t(lang, 'roadmap.title')}</h1>
+  <p class="mt-1 max-w-[70ch] text-muted-foreground">{t(lang, 'roadmap.description')}</p>
+
+  <div class="mt-6 grid gap-4 md:grid-cols-3">
+    <section class="rounded-2xl border border-border bg-card p-4">
+      <h2 class="label-mono mb-3">{t(lang, 'roadmap.columnNext')}</h2>
+      {next.length === 0 ? (
+        <p class="text-sm text-muted-foreground">{t(lang, 'roadmap.emptyNext')}</p>
+      ) : (
+        <ul class="space-y-2">
+          {next.map((item) => (
+            <li class="rounded-lg border border-border bg-muted p-3">
+              <p class="text-sm font-medium text-card-foreground">{item.title}</p>
+              <p class="label-mono mt-1">
+                {item.kind === 'feature' ? t(lang, 'roadmap.fromTool', { name: item.toolName ?? '' }) : t(lang, 'roadmap.newIdea')}
+                {' · '}
+                {t(lang, 'roadmap.votesCount', { count: item.votesCount })}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section class="rounded-2xl border border-primary/40 bg-card p-4">
+      <h2 class="label-mono mb-3 text-primary">{t(lang, 'roadmap.columnInDevelopment')}</h2>
+      {inDevelopment.length === 0 ? (
+        <p class="text-sm text-muted-foreground">{t(lang, 'roadmap.emptyInDevelopment')}</p>
+      ) : (
+        <ul class="space-y-2">
+          {inDevelopment.map((item) => (
+            <li class="rounded-lg border border-primary/40 bg-primary/5 p-3">
+              <p class="text-sm font-medium text-card-foreground">{item.title}</p>
+              <p class="label-mono mt-1 text-primary">
+                {item.kind === 'feature' ? t(lang, 'roadmap.fromTool', { name: item.toolName ?? '' }) : t(lang, 'roadmap.newIdea')}
+                {' · '}
+                {t(lang, 'roadmap.daysAgo', { days: daysAgo(item.updatedAt) })}
+              </p>
+              {item.progressNote && <p class="mt-1.5 text-sm text-muted-foreground">{item.progressNote}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section class="rounded-2xl border border-border bg-card p-4">
+      <h2 class="label-mono mb-3">{t(lang, 'roadmap.columnRecent')}</h2>
+      {recent.length === 0 ? (
+        <p class="text-sm text-muted-foreground">{t(lang, 'roadmap.emptyRecent')}</p>
+      ) : (
+        <ul class="space-y-2">
+          {recent.map((item) => (
+            <li class="rounded-lg border border-border bg-muted p-3 opacity-80">
+              <p class="text-sm font-medium text-card-foreground line-through">{item.title}</p>
+              <p class="label-mono mt-1">
+                {item.kind === 'feature' ? t(lang, 'roadmap.fromTool', { name: item.toolName ?? '' }) : t(lang, 'roadmap.newIdea')}
+                {' · '}
+                {dateLabel(item.updatedAt, lang)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </div>
+</Layout>

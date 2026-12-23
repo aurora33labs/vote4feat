@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { t } from '../i18n/translations';
+
+const lang = Astro.locals.lang;
+---
+
+<Layout title={t(lang, 'notFound.title')}>
+  <div class="canvas-dots fixed inset-0 -z-10"></div>
+  <div class="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center text-center md:min-h-[calc(100vh-2rem)]">
+    <h1 class="font-mono text-5xl font-medium text-card-foreground">{t(lang, 'notFound.title')}</h1>
+    <p class="mt-2 text-muted-foreground">{t(lang, 'notFound.subtitle')}</p>
+    <a href="/" class="mt-4 inline-block text-primary hover:underline">{t(lang, 'notFound.backHome')}</a>
+  </div>
+</Layout>

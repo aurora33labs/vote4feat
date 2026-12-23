@@ -1,0 +1,281 @@
+---
+import '../styles/global.css';
+import Toaster from '../components/Toaster';
+import IntroSplash from '../components/IntroSplash';
+import NotificationBell from '../components/NotificationBell';
+import { t } from '../i18n/translations';
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const user = Astro.locals.user as { name: string; email: string; role: string; isGuest?: boolean } | null;
+const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+const lang = Astro.locals.lang;
+
+const path = Astro.url.pathname;
+const tabs = [
+  { href: '/', label: t(lang, 'common.navTools'), active: path === '/' || path.startsWith('/tools') },
+  { href: '/suggestions', label: t(lang, 'common.navSuggestions'), active: path.startsWith('/suggestions') },
+  { href: '/roadmap', label: t(lang, 'common.navRoadmap'), active: path.startsWith('/roadmap') },
+];
+
+const nextPath = `${Astro.url.pathname}${Astro.url.search}`;
+const langLinks = [
+  { code: 'en', href: `/api/lang/en?r=${encodeURIComponent(nextPath)}` },
+  { code: 'es', href: `/api/lang/es?r=${encodeURIComponent(nextPath)}` },
+];
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title} · VOTE4FEATURES</title>
+  </head>
+  <body class="flex min-h-screen flex-col antialiased">
+    <header class="sticky top-0 z-40 border-b border-border bg-muted">
+      <div class="flex items-center gap-3 px-4 py-2.5">
+        <a href="/" class="shrink-0 text-sm font-bold tracking-[-0.02em] text-card-foreground">
+          VOTE4<span class="text-primary">FEATURES</span>
+        </a>
+
+        <nav class="flex flex-1 justify-center">
+          <div class="flex gap-1 rounded-full border border-border bg-card p-1">
+            {tabs.map((tabItem) => (
+              <a
+                href={tabItem.href}
+                class:list={[
+                  'rounded-full px-3 py-1.5 text-xs font-medium transition sm:px-4 sm:text-sm',
+                  tabItem.active
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                ]}
+              >
+                {tabItem.label}
+              </a>
+            ))}
+          </div>
+        </nav>
+
+        <div class="flex shrink-0 items-center gap-2">
+          <div id="topbar-search" class="hidden items-center sm:flex">
+            <button
+              id="search-toggle-btn"
+              type="button"
+              aria-label={t(lang, 'common.searchToggle')}
+              aria-expanded="false"
+              class="btn-ghost !p-1.5"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+            </button>
+            <input
+              id="topbar-search-input"
+              type="search"
+              placeholder={t(lang, 'common.searchPlaceholder')}
+              class="field ml-1 hidden !h-8 w-40 !py-1 text-sm"
+            />
+          </div>
+
+          <div id="topbar-budget-slot" class="empty:hidden"></div>
+
+          {user && <div id="topbar-notif-slot"></div>}
+
+          <button
+            id="drawer-open-btn"
+            type="button"
+            aria-label={t(lang, 'common.openAccount')}
+            aria-expanded="false"
+            aria-controls="account-drawer"
+            class="btn-ghost !p-1.5"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex flex-1 flex-col min-w-0">
+      <div class="mx-auto w-full max-w-7xl px-6 py-8">
+        <slot />
+      </div>
+    </main>
+
+    <!-- Backdrop + drawer de cuenta -->
+    <div
+      id="drawer-backdrop"
+      class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px]"
+      aria-hidden="true"
+    ></div>
+    <aside
+      id="account-drawer"
+      class="fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] translate-x-full flex-col overflow-y-auto border-l border-border bg-muted p-4 transition-transform duration-200"
+      aria-hidden="true"
+    >
+      <div class="flex items-center justify-between pb-4">
+        <p class="label-mono">{t(lang, 'common.navHeading')}</p>
+        <button
+          id="drawer-close-btn"
+          type="button"
+          aria-label={t(lang, 'common.closeMenu')}
+          class="btn-ghost !p-1.5"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      {user ? (
+        <div class="space-y-1 border-b border-border pb-4">
+          <p class="truncate text-sm font-medium text-card-foreground">{user.name}</p>
+          <p class="label-mono truncate">{user.isGuest ? t(lang, 'common.guestLabel') : user.email}</p>
+        </div>
+      ) : (
+        <div class="border-b border-border pb-4">
+          <a href="/login" class="btn-primary block w-full text-center !py-1.5 text-xs">{t(lang, 'common.signIn')}</a>
+        </div>
+      )}
+
+      {user && (
+        <a
+          href="/my-votes"
+          class:list={[
+            'mt-4 rounded-md px-3 py-2 text-sm hover:bg-card/60',
+            path.startsWith('/my-votes') ? 'rail-item rail-item--active' : 'text-muted-foreground',
+          ]}
+        >
+          {t(lang, 'myVotes.title')}
+        </a>
+      )}
+
+      {isAdmin && (
+        <a
+          href="/admin"
+          class:list={[
+            'rounded-md px-3 py-2 text-sm hover:bg-card/60',
+            path.startsWith('/admin') ? 'rail-item rail-item--active' : 'text-muted-foreground',
+          ]}
+        >
+          {t(lang, 'common.navAdmin')}
+        </a>
+      )}
+
+      <div class="mt-auto space-y-3 pt-4">
+        <div class="flex gap-1 label-mono">
+          {langLinks.map((l) => (
+            <a
+              href={l.href}
+              class:list={[
+                'rounded-md border px-2 py-1',
+                lang === l.code ? 'border-primary text-primary' : 'border-border text-muted-foreground hover:text-foreground',
+              ]}
+            >
+              {l.code.toUpperCase()}
+            </a>
+          ))}
+        </div>
+
+        {user && (
+          <div id="signout-zone">
+            <button id="signout-ask-btn" type="button" class="btn-ghost w-full !py-1.5 text-xs">
+              {t(lang, 'common.signOut')}
+            </button>
+            <div id="signout-confirm" class="hidden space-y-2">
+              <p class="text-xs text-muted-foreground">{t(lang, 'common.signOutConfirm')}</p>
+              <div class="flex gap-2">
+                <button id="signout-confirm-btn" type="button" class="btn-primary flex-1 !py-1.5 text-xs">
+                  {t(lang, 'common.signOutConfirmYes')}
+                </button>
+                <button id="signout-cancel-btn" type="button" class="btn-ghost flex-1 !py-1.5 text-xs">
+                  {t(lang, 'common.cancel')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </aside>
+
+    <Toaster client:load />
+    <IntroSplash client:load lang={lang} />
+    {user && <NotificationBell client:load lang={lang} />}
+
+    <script>
+      import { authClient } from '../lib/auth-client';
+      async function signOut() {
+        await authClient.signOut();
+        window.location.href = '/';
+      }
+
+      const askBtn = document.getElementById('signout-ask-btn');
+      const confirmZone = document.getElementById('signout-confirm');
+      const confirmBtn = document.getElementById('signout-confirm-btn');
+      const cancelBtn = document.getElementById('signout-cancel-btn');
+      askBtn?.addEventListener('click', () => {
+        askBtn.classList.add('hidden');
+        confirmZone?.classList.remove('hidden');
+      });
+      cancelBtn?.addEventListener('click', () => {
+        confirmZone?.classList.add('hidden');
+        askBtn?.classList.remove('hidden');
+      });
+      confirmBtn?.addEventListener('click', signOut);
+
+      const drawer = document.getElementById('account-drawer');
+      const backdrop = document.getElementById('drawer-backdrop');
+      const openBtn = document.getElementById('drawer-open-btn');
+      const closeBtn = document.getElementById('drawer-close-btn');
+
+      function openDrawer() {
+        drawer?.classList.remove('translate-x-full');
+        drawer?.setAttribute('aria-hidden', 'false');
+        backdrop?.classList.remove('hidden');
+        openBtn?.setAttribute('aria-expanded', 'true');
+      }
+      function closeDrawer() {
+        drawer?.classList.add('translate-x-full');
+        drawer?.setAttribute('aria-hidden', 'true');
+        backdrop?.classList.add('hidden');
+        openBtn?.setAttribute('aria-expanded', 'false');
+      }
+      openBtn?.addEventListener('click', openDrawer);
+      closeBtn?.addEventListener('click', closeDrawer);
+      backdrop?.addEventListener('click', closeDrawer);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeDrawer();
+      });
+
+      const searchToggleBtn = document.getElementById('search-toggle-btn');
+      const searchInput = document.getElementById('topbar-search-input') as HTMLInputElement | null;
+      searchToggleBtn?.addEventListener('click', () => {
+        const isHidden = searchInput?.classList.contains('hidden');
+        if (isHidden) {
+          searchInput?.classList.remove('hidden');
+          searchInput?.focus();
+          searchToggleBtn.setAttribute('aria-expanded', 'true');
+        } else {
+          searchInput?.classList.add('hidden');
+          searchToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+      searchInput?.addEventListener('input', () => {
+        document.dispatchEvent(new CustomEvent('v4f:search', { detail: searchInput.value.trim().toLowerCase() }));
+      });
+      searchInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          searchInput.value = '';
+          document.dispatchEvent(new CustomEvent('v4f:search', { detail: '' }));
+          searchInput.classList.add('hidden');
+          searchToggleBtn?.setAttribute('aria-expanded', 'false');
+        }
+      });
+      searchInput?.addEventListener('blur', () => {
+        if (!searchInput.value) {
+          searchInput.classList.add('hidden');
+          searchToggleBtn?.setAttribute('aria-expanded', 'false');
+        }
+      });
+    </script>
+  </body>
+</html>

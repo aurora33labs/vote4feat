@@ -1,0 +1,76 @@
+---
+import { sql } from 'drizzle-orm';
+import Layout from '../../layouts/Layout.astro';
+import AdminPanel from '../../components/AdminPanel';
+import { db } from '../../db';
+import { tools, features, featureVotes, toolVotes, appSettings, user as userTable } from '../../db/schema';
+import { t } from '../../i18n/translations';
+
+const lang = Astro.locals.lang;
+const currentUser = Astro.locals.user as { id: string; role: 'admin' | 'super_admin' | 'user' };
+const role = currentUser.role === 'super_admin' ? 'super_admin' : 'admin';
+
+const [settings] = await db.select().from(appSettings).limit(1);
+const allTools = await db.select().from(tools);
+const allFeatures = await db.select().from(features);
+
+const featureVoteCounts = await db
+  .select({ featureId: featureVotes.featureId, count: sql<number>`count(*)::int` })
+  .from(featureVotes)
+  .groupBy(featureVotes.featureId);
+const featureVoteCountMap = new Map(featureVoteCounts.map((r) => [r.featureId, r.count]));
+
+const toolVoteCounts = await db
+  .select({ toolId: toolVotes.toolId, count: sql<number>`count(*)::int` })
+  .from(toolVotes)
+  .groupBy(toolVotes.toolId);
+const toolVoteCountMap = new Map(toolVoteCounts.map((r) => [r.toolId, r.count]));
+
+const toolsWithFeatures = allTools.map((tool) => ({
+  id: tool.id,
+  name: tool.name,
+  description: tool.description,
+  status: tool.status,
+  difficulty: tool.difficulty,
+  progressNote: tool.progressNote,
+  votesCount: toolVoteCountMap.get(tool.id) ?? 0,
+  features: allFeatures
+    .filter((f) => f.toolId === tool.id)
+    .map((f) => ({
+      id: f.id,
+      title: f.title,
+      status: f.status,
+      difficulty: f.difficulty,
+      progressNote: f.progressNote,
+      votesCount: featureVoteCountMap.get(f.id) ?? 0,
+    })),
+}));
+
+const resendConfigured = !!process.env.RESEND_API_KEY;
+
+const allUsers = role === 'super_admin' ? await db.select().from(userTable) : [];
+---
+
+<Layout title={t(lang, 'admin.pageTitle')}>
+  <h1 class="text-[2rem] font-bold tracking-[-0.02em] text-card-foreground">{t(lang, 'admin.pageTitle')}</h1>
+  <div class="mt-6">
+    <AdminPanel
+      client:load
+      lang={lang}
+      role={role}
+      settings={{
+        authPasswordEnabled: settings?.authPasswordEnabled ?? true,
+        authMagicLinkEnabled: settings?.authMagicLinkEnabled ?? false,
+        authDomainRestrictEnabled: settings?.authDomainRestrictEnabled ?? false,
+        bypassAuthEnabled: settings?.bypassAuthEnabled ?? false,
+        allowedDomains: settings?.allowedDomains ?? [],
+        featureVoteBudget: settings?.featureVoteBudget ?? 10,
+        toolVoteBudget: settings?.toolVoteBudget ?? 5,
+      }}
+      initialTools={toolsWithFeatures}
+      initialUsers={allUsers.map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, isGuest: u.isGuest }))}
+      currentUserId={currentUser.id}
+      resendConfigured={resendConfigured}
+    />
+  </div>
+</Layout>

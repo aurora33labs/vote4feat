@@ -1,0 +1,65 @@
+---
+import { eq, inArray, sql } from 'drizzle-orm';
+import Layout from '../layouts/Layout.astro';
+import ToolVotingBoard from '../components/ToolVotingBoard';
+import { db } from '../db';
+import { tools, toolVotes, appSettings, user as userTable } from '../db/schema';
+import { t } from '../i18n/translations';
+
+const lang = Astro.locals.lang;
+
+const [settings] = await db.select().from(appSettings).limit(1);
+const budget = settings?.toolVoteBudget ?? 5;
+const bypassEnabled = settings?.bypassAuthEnabled ?? false;
+
+const user = Astro.locals.user as { id: string; role: string } | null;
+const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+
+const suggestedTools = await db
+  .select({
+    id: tools.id,
+    name: tools.name,
+    description: tools.description,
+    status: tools.status,
+    votesCount: sql<number>`count(distinct ${toolVotes.id})::int`,
+    userHasVoted: user ? sql<boolean>`bool_or(${toolVotes.userId} = ${user.id})` : sql<boolean>`false`,
+    creatorName: userTable.name,
+  })
+  .from(tools)
+  .leftJoin(toolVotes, eq(toolVotes.toolId, tools.id))
+  .leftJoin(userTable, eq(userTable.id, tools.createdBy))
+  .where(inArray(tools.status, ['suggested', 'in_development']))
+  .groupBy(tools.id, userTable.name);
+
+let usedBudget = 0;
+if (user) {
+  const [row] = await db
+    .select({ used: sql<number>`count(*)::int` })
+    .from(toolVotes)
+    .where(eq(toolVotes.userId, user.id));
+  usedBudget = row?.used ?? 0;
+}
+---
+
+<Layout title={t(lang, 'suggestions.title')}>
+  <h1 class="text-[2rem] font-bold tracking-[-0.02em] text-card-foreground">{t(lang, 'suggestions.title')}</h1>
+  <p class="mt-1 max-w-[70ch] text-muted-foreground">
+    {t(lang, 'suggestions.description')}
+  </p>
+
+  <div class="mt-6">
+    <ToolVotingBoard
+      client:load
+      lang={lang}
+      budget={budget}
+      initialUsed={usedBudget}
+      initialTools={suggestedTools as (Omit<(typeof suggestedTools)[number], 'status'> & {
+        status: 'suggested' | 'in_development';
+      })[]}
+      isLoggedIn={!!user}
+      bypassEnabled={bypassEnabled}
+      currentUserId={user?.id}
+      isAdmin={isAdmin}
+    />
+  </div>
+</Layout>
